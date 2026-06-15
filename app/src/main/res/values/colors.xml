@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <color name="ember">#EA4B41</color>
+    <color name="ember_dark">#C5362E</color>
+    <color name="ember_soft">#FDECEA</color>
+    <color name="ink">#1C2536</color>
+    <color name="ink_soft">#475067</color>
+    <color name="smart">#15A37F</color>
+    <color name="smart_dark">#0E7D60</color>
+    <color name="smart_soft">#E7F6F0</color>
+    <color name="gold">#E0962A</color>
+    <color name="gold_soft">#FBEFD8</color>
+    <color name="cream">#FBF6EF</color>
+    <color name="line">#E7DED1</color>
+    <color name="card">#FFFFFF</color>
+</resources>
