@@ -14,16 +14,23 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.churrascometro.data.Repositorio;
+import com.example.churrascometro.model.Churrasco;
+import com.example.churrascometro.model.ParametrosChurrasco;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.slider.Slider;
 
 /**
- * Tela inicial — monta o "evento": convidados, churrasco e o que incluir.
+ * Formulário do churrasco. Em modo "novo" cria do zero; em modo "edição"
+ * (recebendo {@link #EXTRA_CHURRASCO_ID}) pré-preenche os dados salvos.
  * A curadoria fina dos cortes acontece na tela de resultado, direto na lista.
  */
 public class MainActivity extends AppCompatActivity {
+
+    /** Id de um churrasco salvo para editar (vindo da HomeActivity). */
+    public static final String EXTRA_CHURRASCO_ID = "main_churrasco_id";
 
     private EditText inputAdultos, inputCriancas;
     private Spinner spinnerTipo;
@@ -35,6 +42,12 @@ public class MainActivity extends AppCompatActivity {
     private static final String[] TIPOS = {
             "Tradicional", "Premium", "Econômico", "Completo (com acompanhamentos)"
     };
+
+    // Estado de edição (vazio quando é um churrasco novo).
+    private long editId = -1;
+    private String editNome = null;
+    private String editCortesCsv = null;
+    private boolean editCortesManuais = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,8 +93,38 @@ public class MainActivity extends AppCompatActivity {
             @Override public void onNothingSelected(android.widget.AdapterView<?> p) {}
         });
 
+        carregarSeEdicao();
+
         MaterialButton btn = findViewById(R.id.btnCalcular);
         btn.setOnClickListener(v -> abrirResultado());
+    }
+
+    /** Se veio um id, carrega o churrasco salvo e pré-preenche o formulário. */
+    private void carregarSeEdicao() {
+        long id = getIntent().getLongExtra(EXTRA_CHURRASCO_ID, -1);
+        if (id == -1) return;
+        Churrasco ch = new Repositorio(this).buscar(id);
+        if (ch == null) return;
+
+        editId = ch.id;
+        editNome = ch.nome;
+        editCortesCsv = Churrasco.cortesParaCsv(ch.params.cortesPreferidos);
+        editCortesManuais = ch.params.cortesManuais;
+
+        ParametrosChurrasco p = ch.params;
+        inputAdultos.setText(String.valueOf(p.adultos));
+        inputCriancas.setText(String.valueOf(p.criancas));
+        sliderDuracao.setValue(Math.max(1, Math.min(8, p.duracaoHoras)));
+        sliderAlcool.setValue(Math.max(0, Math.min(100, p.percentualAlcool)));
+        switchOsso.setChecked(p.carneComOsso);
+        chipCerveja.setChecked(p.incluirCerveja);
+        chipRefri.setChecked(p.incluirRefriAgua);
+        chipSuco.setChecked(p.incluirSuco);
+        chipVinho.setChecked(p.incluirVinho);
+        chipAcomp.setChecked(p.incluirAcompanhamentos);
+        for (int i = 0; i < TIPOS.length; i++) {
+            if (TIPOS[i].equals(p.tipo)) { spinnerTipo.setSelection(i); break; }
+        }
     }
 
     private void abrirResultado() {
@@ -97,6 +140,11 @@ public class MainActivity extends AppCompatActivity {
         it.putExtra(ResultActivity.EXTRA_SUCO, chipSuco.isChecked());
         it.putExtra(ResultActivity.EXTRA_VINHO, chipVinho.isChecked());
         it.putExtra(ResultActivity.EXTRA_ACOMPANHAMENTOS, chipAcomp.isChecked());
+        // Repassa o estado de edição (se houver) para o resultado poder salvar/atualizar.
+        it.putExtra(ResultActivity.EXTRA_CHURRASCO_ID, editId);
+        it.putExtra(ResultActivity.EXTRA_NOME, editNome);
+        it.putExtra(ResultActivity.EXTRA_CORTES, editCortesCsv);
+        it.putExtra(ResultActivity.EXTRA_CORTES_MANUAIS, editCortesManuais);
         startActivity(it);
     }
 

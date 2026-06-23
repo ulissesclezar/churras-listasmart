@@ -104,13 +104,26 @@
                 android:orientation="vertical" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSalvar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:paddingTop="14dp"
+                android:paddingBottom="14dp"
+                android:text="Salvar churrasco"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/ember"
+                app:cornerRadius="14dp" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnVoltar"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
+                android:layout_marginTop="8dp"
                 android:layout_marginBottom="8dp"
-                android:text="Refazer churrasco" />
+                android:text="Voltar" />
         </LinearLayout>
     </ScrollView>
 </LinearLayout>

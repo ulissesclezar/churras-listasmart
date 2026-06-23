@@ -8,15 +8,23 @@ import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import android.content.Intent;
+import android.widget.EditText;
+import android.widget.Toast;
+
 import androidx.activity.EdgeToEdge;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import com.example.churrascometro.data.Repositorio;
+import com.example.churrascometro.data.Sessao;
 import com.example.churrascometro.model.Calculadora;
 import com.example.churrascometro.model.Catalogo;
+import com.example.churrascometro.model.Churrasco;
 import com.example.churrascometro.model.Estabelecimento;
 import com.example.churrascometro.model.ItemLista;
 import com.example.churrascometro.model.ParametrosChurrasco;
@@ -52,11 +60,18 @@ public class ResultActivity extends AppCompatActivity {
     public static final String EXTRA_SUCO = "suco";
     public static final String EXTRA_VINHO = "vinho";
     public static final String EXTRA_ACOMPANHAMENTOS = "acompanhamentos";
+    public static final String EXTRA_CHURRASCO_ID = "res_churrasco_id";
+    public static final String EXTRA_NOME = "res_nome";
+    public static final String EXTRA_CORTES = "res_cortes";
+    public static final String EXTRA_CORTES_MANUAIS = "res_cortes_manuais";
 
     private static final Locale BR = new Locale("pt", "BR");
     private final NumberFormat moeda = NumberFormat.getCurrencyInstance(BR);
 
     private final ParametrosChurrasco params = new ParametrosChurrasco();
+    private Repositorio repo;
+    private long editId = -1;   // -1 = churrasco novo
+    private String nome = null; // título do churrasco (definido ao salvar)
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -70,12 +85,25 @@ public class ResultActivity extends AppCompatActivity {
             return insets;
         });
 
+        repo = new Repositorio(this);
         lerParametros();
 
-        // Parte da sugestão automática e passa para o modo curadoria do usuário.
-        params.cortesPreferidos = new HashSet<>(Calculadora.cortesSugeridos(params));
-        params.cortesManuais = true;
+        editId = getIntent().getLongExtra(EXTRA_CHURRASCO_ID, -1);
+        nome = getIntent().getStringExtra(EXTRA_NOME);
 
+        String cortesCsv = getIntent().getStringExtra(EXTRA_CORTES);
+        boolean manuais = getIntent().getBooleanExtra(EXTRA_CORTES_MANUAIS, false);
+        if (editId > 0 && cortesCsv != null) {
+            // Edição: restaura a curadoria de cortes salva.
+            params.cortesPreferidos = Churrasco.cortesDeCsv(cortesCsv);
+            params.cortesManuais = manuais || !params.cortesPreferidos.isEmpty();
+        } else {
+            // Novo: parte da sugestão automática e entra em modo curadoria.
+            params.cortesPreferidos = new HashSet<>(Calculadora.cortesSugeridos(params));
+            params.cortesManuais = true;
+        }
+
+        ((MaterialButton) findViewById(R.id.btnSalvar)).setOnClickListener(v -> salvar());
         ((MaterialButton) findViewById(R.id.btnVoltar)).setOnClickListener(v -> finish());
 
         recalcular();
@@ -327,5 +355,63 @@ public class ResultActivity extends AppCompatActivity {
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    // ===================== Salvar / atualizar =====================
+
+    private void salvar() {
+        long uid = Sessao.usuarioLogado(this);
+        if (uid == -1) { finish(); return; }
+        if (nome == null || nome.trim().isEmpty()) {
+            pedirNome(uid);
+        } else {
+            persistir(uid, nome.trim());
+        }
+    }
+
+    private void pedirNome(long uid) {
+        final EditText input = new EditText(this);
+        input.setHint("Ex.: Aniversário do Zé");
+        input.setText("Churrasco de " + params.adultos + " adultos");
+        input.setSelectAllOnFocus(true);
+        int pad = dp(20);
+        new AlertDialog.Builder(this)
+                .setTitle("Nome do churrasco")
+                .setView(input, pad, dp(8), pad, 0)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Salvar", (d, w) -> {
+                    String n = input.getText().toString().trim();
+                    persistir(uid, n.isEmpty() ? "Churrasco" : n);
+                })
+                .show();
+    }
+
+    private void persistir(long uid, String nomeFinal) {
+        Churrasco ch = new Churrasco();
+        ch.id = editId;
+        ch.usuarioId = uid;
+        ch.nome = nomeFinal;
+        ch.params.adultos = params.adultos;
+        ch.params.criancas = params.criancas;
+        ch.params.duracaoHoras = params.duracaoHoras;
+        ch.params.tipo = params.tipo;
+        ch.params.carneComOsso = params.carneComOsso;
+        ch.params.percentualAlcool = params.percentualAlcool;
+        ch.params.incluirCerveja = params.incluirCerveja;
+        ch.params.incluirRefriAgua = params.incluirRefriAgua;
+        ch.params.incluirSuco = params.incluirSuco;
+        ch.params.incluirVinho = params.incluirVinho;
+        ch.params.incluirAcompanhamentos = params.incluirAcompanhamentos;
+        ch.params.cortesPreferidos = new HashSet<>(params.cortesPreferidos);
+        ch.params.cortesManuais = params.cortesManuais;
+
+        repo.salvar(ch);
+        Toast.makeText(this, editId > 0 ? "Churrasco atualizado" : "Churrasco salvo",
+                Toast.LENGTH_SHORT).show();
+
+        Intent home = new Intent(this, HomeActivity.class);
+        home.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        startActivity(home);
+        finish();
     }
 }
